@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>BasketCam · Marcador y grabación</title>
+<style>
+:root{--bg:#101827;--panel:#1b283b;--panel2:#24344b;--text:#f4f7fb;--muted:#aebbd0;--accent:#ff9d2e;--green:#2fc58d;--red:#f16b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px 18px;background:#0b1220;display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:20px;margin:0}header small{color:var(--muted)}main{max-width:1100px;margin:auto;padding:14px;display:grid;gap:14px}
+.panel{background:var(--panel);border:1px solid #33445d;border-radius:16px;padding:14px}
+.video-wrap{position:relative;background:#05080d;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+canvas{width:100%;height:100%;object-fit:contain}#placeholder{position:absolute;color:#aebbd0;text-align:center;padding:20px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}
+label{display:block;color:var(--muted);font-size:12px;margin:0 0 5px}
+input{width:100%;min-width:0;background:#101827;border:1px solid #465873;color:white;border-radius:10px;padding:11px;font-size:16px}
+.team{flex:1;min-width:135px}.scoreboard{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-top:12px}
+.team-score{text-align:center;background:#101827;border-radius:12px;padding:12px 8px}
+.team-score strong{display:block;font-size:clamp(42px,9vw,66px);line-height:1.1;font-variant-numeric:tabular-nums}
+.team-score .name{font-weight:700;overflow-wrap:anywhere}
+.vs{color:var(--muted);font-weight:800}
+button{border:0;border-radius:11px;padding:12px 14px;font-weight:750;font-size:15px;background:var(--panel2);color:white;cursor:pointer;min-height:46px}
+button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--accent);color:#1b1b1b}.record{background:var(--red)}.good{background:var(--green);color:#06271c}
+.score-buttons{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px}.score-buttons button{padding:9px 12px;min-height:40px}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.clock{font-size:42px;font-weight:850;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.period{text-align:center;color:var(--muted);font-weight:700}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{background:#101827;border-radius:12px;padding:12px;text-align:center}
+.stat strong{font-size:30px;display:block}
+.status{color:var(--muted);font-size:13px;min-height:20px}
+.note{color:var(--muted);font-size:13px;line-height:1.45}
+@media(min-width:800px){main{grid-template-columns:1.25fr .75fr}.wide{grid-column:1/-1}.controls{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><div><h1>🏀 BasketCam</h1><small>Marcador y grabación local</small></div><span style="color:#2fc58d;font-weight:700">● SIN INTERNET*</span></header>
+<main>
+<section class="panel">
+ <div class="row spread"><strong>Vista de cámara</strong><button id="cameraBtn" class="primary">Activar cámara</button></div>
+ <div class="video-wrap" style="margin-top:10px">
+  <canvas id="view" width="1280" height="720"></canvas>
+  <div id="placeholder">Activa la cámara para comenzar.<br>Gira el teléfono en horizontal.</div>
+ </div>
+ <div class="row spread" style="margin-top:10px">
+  <button id="flipBtn" disabled>Cambiar cámara</button>
+  <span id="cameraStatus" class="status">Cámara apagada</span>
+ </div>
+ <div class="row" style="margin-top:12px">
+  <button id="recordBtn" class="record" disabled>● Iniciar grabación</button>
+  <button id="stopBtn" disabled>Detener y guardar</button>
+ </div>
+ <div id="recordStatus" class="status" style="margin-top:8px">El video se guardará en este dispositivo.</div>
+</section>
+
+<section class="panel">
+ <strong>Marcador del partido</strong>
+ <div class="row" style="margin-top:12px">
+  <div class="team"><label for="homeName">Equipo local</label><input id="homeName" value="LOCAL" maxlength="18"></div>
+  <div class="team"><label for="awayName">Equipo visitante</label><input id="awayName" value="VISITANTE" maxlength="18"></div>
+ </div>
+ <div class="scoreboard">
+  <div class="team-score"><span class="name" id="homeLabel">LOCAL</span><strong id="homeScore">0</strong></div>
+  <span class="vs">VS</span>
+  <div class="team-score"><span class="name" id="awayLabel">VISITANTE</span><strong id="awayScore">0</strong></div>
+ </div>
+ <div class="score-buttons">
+  <button data-team="home" data-points="1">Local +1</button><button data-team="home" data-points="2">Local +2</button><button data-team="home" data-points="3">Local +3</button>
+  <button data-team="away" data-points="1">Visita +1</button><button data-team="away" data-points="2">Visita +2</button><button data-team="away" data-points="3">Visita +3</button>
+ </div>
+ <div class="row spread" style="margin-top:12px">
+  <div><label>Tiempo de juego</label><div class="clock" id="clock">10:00</div></div>
+  <div><label>Periodo</label><div class="period" id="periodLabel">1.º CUARTO</div></div>
+ </div>
+ <div class="controls" style="margin-top:10px">
+  <button id="timerBtn" class="good">▶ Iniciar reloj</button>
+  <button id="resetClockBtn">↺ Reiniciar 10:00</button>
+  <button id="periodDown">− Periodo</button><button id="periodUp">+ Periodo</button>
+ </div>
+ <div class="statgrid" style="margin-top:12px">
+  <div class="stat"><span>Faltas local</span><strong id="homeFouls">0</strong><button id="homeFoulBtn">+ Falta</button></div>
+  <div class="stat"><span>Faltas visita</span><strong id="awayFouls">0</strong><button id="awayFoulBtn">+ Falta</button></div>
+ </div>
+ <div class="row" style="margin-top:12px"><button id="undoBtn">↶ Deshacer último punto</button><button id="resetAllBtn">Reiniciar partido</button></div>
+</section>
+<section class="panel wide">
+ <strong>Antes de empezar</strong>
+ <p class="note">1. Activa la cámara y permite el acceso cuando Android lo solicite.<br>
+ 2. Escribe los nombres de los equipos y usa los botones para actualizar el marcador.<br>
+ 3. Pulsa «Iniciar grabación». El marcador y el reloj quedarán grabados en el video.<br>
+ 4. Pulsa «Detener y guardar» al terminar. Busca el archivo en Descargas o en los archivos del navegador.</p>
+ <p class="note">*La grabación no necesita internet una vez que esta página está disponible en el teléfono. Para usar la cámara desde el navegador, la página debe abrirse desde un sitio seguro (HTTPS) o una aplicación instalada compatible. Este prototipo todavía no transmite en vivo.</p>
+</section>
+</main>
+<video id="source" autoplay muted playsinline style="display:none"></video>
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$('view'),ctx=canvas.getContext('2d'),video=$('source');
+let stream=null, recorder=null, chunks=[], facing='environment', running=false, remaining=600, period=1, timerId=null, lastTick=0;
+let scores={home:0,away:0}, fouls={home:0,away:0}, history=[];
+function fmt(s){s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function update(){
+ $('homeLabel').textContent=$('homeName').value||'LOCAL';$('awayLabel').textContent=$('awayName').value||'VISITANTE';
+ $('homeScore').textContent=scores.home;$('awayScore').textContent=scores.away;
+ $('homeFouls').textContent=fouls.home;$('awayFouls').textContent=fouls.away;
+ $('clock').textContent=fmt(remaining);$('periodLabel').textContent=period+'º '+(period<=4?'CUARTO':'PERIODO');
+ $('timerBtn').textContent=running?'Ⅱ Pausar reloj':'▶ Iniciar reloj';
+}
+function draw(){
+ ctx.fillStyle='#080d16';ctx.fillRect(0,0,canvas.width,canvas.height);
+ if(video.readyState>=2){const vw=video.videoWidth,vh=video.videoHeight;const scale=Math.max(canvas.width/vw,canvas.height/vh);const w=vw*scale,h=vh*scale;ctx.drawImage(video,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}
+ else {ctx.fillStyle='#b8c4d8';ctx.font='28px system-ui';ctx.textAlign='center';ctx.fillText('BASKETCAM',640,350)}
+ const barH=116;ctx.fillStyle='rgba(7,13,24,.86)';ctx.fillRect(0,canvas.height-barH,canvas.width,barH);
+ ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 31px system-ui';
+ ctx.fillText(($('homeName').value||'LOCAL').toUpperCase().slice(0,18),32,canvas.height-78);
+ ctx.textAlign='right';ctx.fillText(($('awayName').value||'VISITANTE').toUpperCase().slice(0,18),canvas.width-32,canvas.height-78);
+ ctx.textAlign='center';ctx.font='bold 58px system-ui';ctx.fillStyle='#ffad42';
+ ctx.fillText(scores.home+'  -  '+scores.away,640,canvas.height-72);
+ ctx.font='bold 24px system-ui';ctx.fillStyle='#fff';ctx.fillText(fmt(remaining)+'   |   '+period+'º CUARTO',640,canvas.height-27);
+ ctx.textAlign='left';ctx.font='20px system-ui';ctx.fillStyle='#d9e2f2';ctx.fillText('FALTAS '+fouls.home,32,canvas.height-25);
+ ctx.textAlign='right';ctx.fillText('FALTAS '+fouls.away,canvas.width-32,canvas.height-25);
+ requestAnimationFrame(draw);
+}
+function addPoints(team,p){scores[team]+=p;history.push({team,p});update()}
+document.querySelectorAll('[data-team]').forEach(b=>b.addEventListener('click',()=>addPoints(b.dataset.team,+b.dataset.points)));
+$('homeName').addEventListener('input',update);$('awayName').addEventListener('input',update);
+$('homeFoulBtn').onclick=()=>{fouls.home++;update()};$('awayFoulBtn').onclick=()=>{fouls.away++;update()};
+$('undoBtn').onclick=()=>{const h=history.pop();if(h){scores[h.team]=Math.max(0,scores[h.team]-h.p);update()}};
+$('periodUp').onclick=()=>{period++;update()};$('periodDown').onclick=()=>{period=Math.max(1,period-1);update()};
+$('timerBtn').onclick=()=>{if(running){running=false;clearInterval(timerId)}else{running=true;lastTick=Date.now();timerId=setInterval(()=>{const now=Date.now();remaining=Math.max(0,remaining-Math.max(1,Math.round((now-lastTick)/1000)));lastTick=now;if(remaining===0){running=false;clearInterval(timerId)}update()},250)}update()};
+$('resetClockBtn').onclick=()=>{running=false;clearInterval(timerId);remaining=600;update()};
+$('resetAllBtn').onclick=()=>{if(!confirm('¿Reiniciar marcador, faltas, periodo y reloj?'))return;running=false;clearInterval(timerId);scores={home:0,away:0};fouls={home:0,away:0};history=[];period=1;remaining=600;update()};
+async function startCamera(){
+ try{
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:true});
+  video.srcObject=stream;await video.play();$('placeholder').style.display='none';$('cameraStatus').textContent='Cámara activa';$('recordBtn').disabled=false;$('flipBtn').disabled=false;$('cameraBtn').textContent='Reiniciar cámara';
+ }catch(e){$('cameraStatus').textContent='No se pudo abrir la cámara: '+e.message}
+}
+$('cameraBtn').onclick=startCamera;
+$('flipBtn').onclick=()=>{facing=facing==='environment'?'user':'environment';startCamera()};
+$('recordBtn').onclick=()=>{
+ if(!stream)return;
+ try{
+  const canvasStream=canvas.captureStream(30);
+  stream.getAudioTracks().forEach(t=>canvasStream.addTrack(t));
+  const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  recorder=new MediaRecorder(canvasStream,mime?{mimeType:mime}:{});
+  chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='BasketCam-'+new Date().toISOString().slice(0,10)+'.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('recordStatus').textContent='Video preparado. Revisa las descargas del navegador.';canvasStream.getTracks().forEach(t=>t.stop())};
+  recorder.start(1000);$('recordBtn').disabled=true;$('stopBtn').disabled=false;$('recordStatus').textContent='● Grabando…';
+ }catch(e){$('recordStatus').textContent='No se pudo iniciar la grabación: '+e.message}
+};
+$('stopBtn').onclick=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop();$('recordBtn').disabled=false;$('stopBtn').disabled=true};
+update();draw();
+</script>
+</body></html>
